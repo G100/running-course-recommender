@@ -1,0 +1,26 @@
+# Supabase 무료 요금제는 일주일 동안 DB를 안 쓰면 프로젝트를 멈춘다 (그러면 앱 로그인이 500).
+# 하루 한 번 서버에 로그인 확인을 보내 DB를 깨워 둔다. 가짜 토큰이라 401(로그인 필요)이 정상이고,
+# 다른 답이 오면 이 작업이 실패로 표시돼 저장소 주인에게 메일이 간다.
+name: Keep DB awake
+
+on:
+  schedule:
+    - cron: "17 0 * * *"   # 매일 09:17 (한국 시간)
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the server who is logged in (touches the DB)
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -m 60 \
+              -H "Authorization: Bearer keep-awake-ping" \
+              https://20-89-44-31.sslip.io/auth/me || true)
+            echo "try $i: HTTP $code"
+            [ "$code" = "401" ] && exit 0
+            sleep 30
+          done
+          echo "DB가 응답하지 않습니다. Supabase 대시보드에서 프로젝트가 멈췄는지 확인하세요."
+          exit 1
